@@ -173,8 +173,8 @@ def run_training(config, data, device, output_dir=None, trial=None):
     val_dataset = TransformDataset(data["val"], transform, data["val_standardizer"], data["uvw_scale"],
                               frequencies=FREQS_HZ, max_shift=0.0)
     
-    train_loader = DataLoader(train_dataset, batch_size=1, shuffle=True, num_workers=2)
-    val_loader = DataLoader(val_dataset, batch_size=1, shuffle=False, num_workers=2)
+    train_loader = DataLoader(train_dataset, batch_size=1, shuffle=True, num_workers=2,multiprocessing_context="fork")
+    val_loader = DataLoader(val_dataset, batch_size=1, shuffle=False, num_workers=2,multiprocessing_context="fork")
 
     model = makeModel(device, Model_Type.AUTOENCODER_BASE,
                       n_channels=config["n_channels"], kernel_size=config["kernel_size"])
