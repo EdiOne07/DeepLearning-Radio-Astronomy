@@ -256,13 +256,22 @@ def run_training(config, data, device, output_dir=None, trial=None):
         if val_nmse < best_nmse:
             best_nmse = val_nmse
             if output_dir is not None:          
-                torch.save({"model_state_dict": model.state_dict(), "config": config},
-                           output_dir / "fold_1_best.pt")
+                torch.save({
+                    "model_state_dict": model.state_dict(),
+                    "config": config,
+                    "normalization": {
+                        "real_mean": data["standardizer"].real_mean.cpu(),
+                        "real_std":  data["standardizer"].real_std.cpu(),
+                        "imag_mean": data["standardizer"].imag_mean.cpu(),
+                        "imag_std":  data["standardizer"].imag_std.cpu(),
+                        "uvw_scale": None if data["uvw_scale"] is None else data["uvw_scale"].cpu(),
+                    },
+                }, output_dir / "fold_1_best.pt")
     return best_nmse
 
 if __name__ == "__main__":
-    device = torch.device("cpu")
-
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print("Device:", device)
     paths = sorted({
         str(Path(p).resolve())
         for arg in sys.argv[1:]
@@ -294,12 +303,22 @@ if __name__ == "__main__":
         trial_dir = results_root / f"trial_{trial.number:03d}"
         return run_training(config, data, device, output_dir=trial_dir, trial=trial)
 
+    study_name = os.environ.get("STUDY_NAME", "perbaseline_8x_gpu")
+
     storage = optuna.storages.JournalStorage(
-        optuna.storages.journal.JournalFileBackend(str(results_root / "optuna_perbaseline_8x.log")))
+    optuna.storages.journal.JournalFileBackend(str(results_root / f"{study_name}.log")))
+
     study = optuna.create_study(
-        study_name="perbaseline_8x", storage=storage, direction="minimize",
+        study_name=study_name, storage=storage, direction="minimize",
         load_if_exists=True,
-        pruner=optuna.pruners.MedianPruner(n_startup_trials=5, n_warmup_steps=1))
-    study.optimize(objective, timeout=float(os.environ.get("TIMEOUT_H", "6")) * 3600)
+        pruner=optuna.pruners.MedianPruner(n_startup_trials=5, n_warmup_steps=1)
+        
+    )
+        
+    study.optimize(
+    objective,
+    n_trials=int(os.environ.get("N_TRIALS", "20")),
+    timeout=float(os.environ.get("TIMEOUT_H", "22")) * 3600,
+)
     print("Best:", study.best_value, study.best_params)
     
