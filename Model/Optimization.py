@@ -176,7 +176,7 @@ def run_training(config, data, device, output_dir=None, trial=None):
     train_loader = DataLoader(train_dataset, batch_size=1, shuffle=True, num_workers=2,multiprocessing_context="fork")
     val_loader = DataLoader(val_dataset, batch_size=1, shuffle=False, num_workers=2,multiprocessing_context="fork")
 
-    model = makeModel(device, Model_Type.AUTOENCODER_BASE,
+    model = makeModel(device, Model_Type.AUTOENCODER_COMPRESSION_4,
                       n_channels=config["n_channels"], kernel_size=config["kernel_size"])
     criterion = PhysicalComplexMSE(data["standardizer"]).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=config["learning_rate"],
