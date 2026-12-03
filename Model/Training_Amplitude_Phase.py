@@ -219,7 +219,7 @@ def makeModel(device,model_type:Model_Type,kernel_size=3,n_channels=16):
                         latent_dim=LATENT_DIM+4,
                         res_act_fn="silu",
                         res_norm_type="group",
-                        kernel_size=kernel_size,
+                        res_kernel_size=kernel_size,
                         encoder_args={
                             "n_channels": n_channels,
                             "down_block_types": (
@@ -248,7 +248,7 @@ def makeModel(device,model_type:Model_Type,kernel_size=3,n_channels=16):
                             latent_dim=LATENT_DIM-2,
                             res_act_fn="silu",
                             res_norm_type="group",
-                            kernel_size=kernel_size,
+                            res_kernel_size=kernel_size,
                             encoder_args={
                                 "n_channels": n_channels,
                                 "down_block_types": (
@@ -277,7 +277,7 @@ def makeModel(device,model_type:Model_Type,kernel_size=3,n_channels=16):
                             latent_dim=LATENT_DIM-3,
                             res_act_fn="silu",
                             res_norm_type="group",
-                            kernel_size=kernel_size,
+                            res_kernel_size=kernel_size,
                             encoder_args={
                                 "n_channels": n_channels,
                                 "down_block_types": (
