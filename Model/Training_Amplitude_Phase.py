@@ -45,15 +45,16 @@ WINDOW_SIZE=1
 TARGET_SIZE=1
 STRIDE=8
 BATCH_SIZE=1
-EPOCHS=150
-LEARNING_RATE=1e-4
+EPOCHS = int(os.environ.get("EPOCHS", "150"))
+LEARNING_RATE = float(os.environ.get("LEARNING_RATE", "1e-4"))
 K_FOLDS=5
 MAX_UV=70000
 HOLDOUT_RATIO = 0.20
 SEED=42
 AMPLITUDE_SCALE=0.1
-WEIGHT_DECAY = 1e-4
-
+N_CHANNELS = int(os.environ.get("N_CHANNELS", "16"))
+KERNEL_SIZE = int(os.environ.get("KERNEL_SIZE", "3"))
+WEIGHT_DECAY = float(os.environ.get("WEIGHT_DECAY", "1e-4"))
 #UVW to tensor approach
 USE_UVW = True
 N_VIS_CHANNELS = 8
@@ -608,7 +609,7 @@ def train_one_fold(
         multiprocessing_context="fork",
     )
 
-    model = makeModel(device,Model_Type.AUTOENCODER_BASE)
+    model = makeModel(device, Model_Type.AUTOENCODER_BASE, n_channels=N_CHANNELS, kernel_size=KERNEL_SIZE)
 
     with torch.no_grad():
         latent = model.encode(torch.zeros(1, IN_CHANNELS, 64, device=device))
@@ -768,11 +769,20 @@ def train_one_fold(
                     "train_paths": train_paths,
                     "val_paths": val_paths,
                     "normalization": {
-                    "real_mean": standardizer.real_mean.cpu(),
-                    "real_std": standardizer.real_std.cpu(),
-                    "imag_mean": standardizer.imag_mean.cpu(),
-                    "imag_std": standardizer.imag_std.cpu(),
-                    "uvw_scale": None if uvw_scale is None else uvw_scale.cpu(),
+                        "real_mean": standardizer.real_mean.cpu(),
+                        "real_std": standardizer.real_std.cpu(),
+                        "imag_mean": standardizer.imag_mean.cpu(),
+                        "imag_std": standardizer.imag_std.cpu(),
+                        "uvw_scale": None if uvw_scale is None else uvw_scale.cpu(),
+                    },
+                    "config": {
+                        "latent_dim": LATENT_DIM,
+                        "n_channels": N_CHANNELS,
+                        "kernel_size": KERNEL_SIZE,
+                        "learning_rate": LEARNING_RATE,
+                        "weight_decay": WEIGHT_DECAY,
+                        "max_shift": MAX_SHIFT,
+                        "epochs": EPOCHS,
                     },
                 },
                 checkpoint_path,
@@ -800,8 +810,7 @@ def train_model(paths,training_strategy):
     output_dir = (
         Path("results")
         / training_strategy.value.lower()
-        / (LOSS_MODE
-           + f"_perbaseline_lat{LATENT_DIM}"
+        / (f"{LOSS_MODE}_perbaseline_lat{LATENT_DIM}_ch{N_CHANNELS}_k{KERNEL_SIZE}"
            + ("_uvw" if USE_UVW else "")
            + (f"_shift{MAX_SHIFT}" if MAX_SHIFT > 0 else ""))
     )
