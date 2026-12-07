@@ -71,6 +71,9 @@ use_cuda = torch.cuda.is_available()
 device = torch.device("cuda" if use_cuda else "cpu")
 LOSS_MODE = os.environ.get("LOSS_MODE", "physical")
 
+LR_SCHEDULE = os.environ.get("LR_SCHEDULE", "none") # can be none or cosine
+RESUME = os.environ.get("RESUME")
+RUN_TAG = os.environ.get("RUN_TAG", "")
 
 class Model_Type(Enum):
     AUTOENCODER_BASE="AUTOENCODER_BASE" # Compression of 8
@@ -641,6 +644,13 @@ def train_one_fold(
         weight_decay=WEIGHT_DECAY,
     )
 
+    if RESUME:
+        model.load_state_dict(torch.load(RESUME, map_location=device)["model_state_dict"])
+        print("Resumed from:", RESUME)
+
+    scheduler = (torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS, eta_min=LEARNING_RATE * 0.01)
+             if LR_SCHEDULE == "cosine" else None)
+    
     best_nmse = float("inf")
     best_snr = float("-inf")
     best_state = None
@@ -787,6 +797,9 @@ def train_one_fold(
                 },
                 checkpoint_path,
             )
+
+        if scheduler is not None:
+            scheduler.step()
     
     if best_state is not None:
         model.load_state_dict(best_state)
@@ -812,7 +825,7 @@ def train_model(paths,training_strategy):
         / training_strategy.value.lower()
         / (f"{LOSS_MODE}_perbaseline_lat{LATENT_DIM}_ch{N_CHANNELS}_k{KERNEL_SIZE}"
            + ("_uvw" if USE_UVW else "")
-           + (f"_shift{MAX_SHIFT}" if MAX_SHIFT > 0 else ""))
+           + (f"_shift{MAX_SHIFT}" if MAX_SHIFT > 0 else "")+RUN_TAG)
     )
 
     output_dir.mkdir(parents=True, exist_ok=True)

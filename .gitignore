@@ -68,3 +68,8 @@ result-*
 *.swp
 *~
 .DS_Store
+*.json
+*.csv
+*.log
+*.txt
+*.png
