@@ -329,7 +329,7 @@ if __name__ == "__main__":
     trial_epochs = int(os.environ.get("TRIAL_EPOCHS", "6"))
     n_trials = int(os.environ.get("N_TRIALS", "20"))
     total_budget = float(os.environ.get("TIMEOUT_H", "22")) * 3600
-    study_prefix = os.environ.get("STUDY_PREFIX", "perbaseline")
+    study_prefix = os.environ.get("STUDY_PREFIX", "perbaseline_wide_channels")
     job_start = time.time()
 
     summary = {}
@@ -359,7 +359,7 @@ if __name__ == "__main__":
                 "learning_rate": trial.suggest_float("learning_rate", 1e-5, 1e-3, log=True),
                 "weight_decay": trial.suggest_float("weight_decay", 1e-6, 1e-2, log=True),
                 "max_shift":    trial.suggest_float("max_shift", 0.0, 0.1),
-                "n_channels": trial.suggest_categorical("n_channels", [16, 32, 64]),
+                "n_channels": trial.suggest_categorical("n_channels", [64, 128, 256]),
                 "kernel_size":  trial.suggest_categorical("kernel_size", [3, 5, 7]),
                 "epochs":       trial_epochs,
             }
