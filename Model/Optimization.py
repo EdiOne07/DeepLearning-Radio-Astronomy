@@ -299,6 +299,14 @@ def run_training(config, data, device, output_dir=None, trial=None):
                 }, output_dir / "fold_1_best.pt")
     return best_nmse
 
+def save_best(study, trial, study_dir):
+    try:
+        best = study.best_trial
+    except ValueError:
+        return
+    with open(study_dir / "best_so_far.json", "w") as f:
+        json.dump({"best_val_nmse": best.value, "trial": best.number, "params": best.params}, f, indent=2)
+
 if __name__ == "__main__":
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print("Device:", device)
@@ -329,7 +337,7 @@ if __name__ == "__main__":
     trial_epochs = int(os.environ.get("TRIAL_EPOCHS", "6"))
     n_trials = int(os.environ.get("N_TRIALS", "20"))
     total_budget = float(os.environ.get("TIMEOUT_H", "22")) * 3600
-    study_prefix = os.environ.get("STUDY_PREFIX", "perbaseline_wide_channels")
+    study_prefix = os.environ.get("STUDY_PREFIX", "perbaseline_wide")
     job_start = time.time()
 
     summary = {}
@@ -359,7 +367,7 @@ if __name__ == "__main__":
                 "learning_rate": trial.suggest_float("learning_rate", 1e-5, 1e-3, log=True),
                 "weight_decay": trial.suggest_float("weight_decay", 1e-6, 1e-2, log=True),
                 "max_shift":    trial.suggest_float("max_shift", 0.0, 0.1),
-                "n_channels": trial.suggest_categorical("n_channels", [64, 128, 256]),
+                "n_channels": trial.suggest_categorical("n_channels", [64, 128, 256, 512]),
                 "kernel_size":  trial.suggest_categorical("kernel_size", [3, 5, 7]),
                 "epochs":       trial_epochs,
             }
@@ -375,7 +383,9 @@ if __name__ == "__main__":
             pruner=optuna.pruners.MedianPruner(n_startup_trials=5, n_warmup_steps=1),
         )
 
-        study.optimize(objective, n_trials=n_trials, timeout=timeout)
+        study.optimize(objective, n_trials=n_trials, timeout=timeout,
+                       catch=(RuntimeError,),
+                       callbacks=[lambda s, t, d=study_dir: save_best(s, t, d)])
 
         try:
             summary[compression] = (study.best_value, study.best_params, study.best_trial.number)
