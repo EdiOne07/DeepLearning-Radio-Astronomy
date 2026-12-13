@@ -644,9 +644,6 @@ def train_one_fold(
         weight_decay=WEIGHT_DECAY,
     )
 
-    if RESUME:
-        model.load_state_dict(torch.load(RESUME, map_location=device)["model_state_dict"])
-        print("Resumed from:", RESUME)
 
     scheduler = (torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS, eta_min=LEARNING_RATE * 0.01)
              if LR_SCHEDULE == "cosine" else None)
@@ -661,8 +658,22 @@ def train_one_fold(
         "val_snr": [],
         "val_nmse_pol":[],
     }
+    state_path = output_dir / "last_state.pt"
+    start_epoch = 0
+    if state_path.exists():
+        state = torch.load(state_path, map_location=device, weights_only=False)
+        model.load_state_dict(state["model"])
+        optimizer.load_state_dict(state["optimizer"])
+        if scheduler is not None and state["scheduler"] is not None:
+            scheduler.load_state_dict(state["scheduler"])
+        start_epoch = state["epoch"]
+        best_nmse, best_snr, history = state["best_nmse"], state["best_snr"], state["history"]
+        print(f"Continuing from {state_path} at epoch {start_epoch + 1}/{EPOCHS}, best so far {best_nmse:.6f}")
+    elif RESUME:
+        model.load_state_dict(torch.load(RESUME, map_location=device)["model_state_dict"])
+        print("Resumed from:", RESUME)
 
-    for epoch in range(EPOCHS):
+    for epoch in range(start_epoch, EPOCHS):
         model.train()
 
         total_train_loss = 0.0
@@ -800,6 +811,16 @@ def train_one_fold(
 
         if scheduler is not None:
             scheduler.step()
+            
+        tmp = state_path.with_suffix(".tmp")
+        torch.save({
+                "epoch": epoch + 1,
+                "model": model.state_dict(),
+                "optimizer": optimizer.state_dict(),
+                "scheduler": scheduler.state_dict() if scheduler is not None else None,
+                "best_nmse": best_nmse, "best_snr": best_snr, "history": history,
+            }, tmp)
+        tmp.replace(state_path)
     
     if best_state is not None:
         model.load_state_dict(best_state)
